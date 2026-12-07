@@ -1,0 +1,209 @@
+services:
+  neo4j:
+    image: neo4j:5-community
+    container_name: konan-neo4j
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    environment:
+      NEO4J_AUTH: ${NEO4J_USER:-neo4j}/${NEO4J_PASSWORD:-konan-dev}
+      NEO4J_PLUGINS: '["apoc"]'
+    volumes:
+      - neo4j_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:7474 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: konan-airflow-db
+    environment:
+      POSTGRES_USER: ${AIRFLOW_DB_USER:-airflow}
+      POSTGRES_PASSWORD: ${AIRFLOW_DB_PASSWORD:-airflow}
+      POSTGRES_DB: ${AIRFLOW_DB_NAME:-airflow}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${AIRFLOW_DB_USER:-airflow} -d ${AIRFLOW_DB_NAME:-airflow}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  airflow-init:
+    image: konan-airflow:2.10.4
+    build:
+      context: .
+      dockerfile: docker/airflow/Dockerfile
+    container_name: konan-airflow-init
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${AIRFLOW_DB_USER:-airflow}:${AIRFLOW_DB_PASSWORD:-airflow}@postgres:5432/${AIRFLOW_DB_NAME:-airflow}
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY:-}
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        airflow db migrate &&
+        airflow users create \
+          --username "${AIRFLOW_USERNAME:-admin}" \
+          --password "${AIRFLOW_PASSWORD:-admin}" \
+          --firstname Konan \
+          --lastname Admin \
+          --role Admin \
+          --email admin@konan.local || true
+    restart: "no"
+
+  airflow-webserver:
+    image: konan-airflow:2.10.4
+    build:
+      context: .
+      dockerfile: docker/airflow/Dockerfile
+    container_name: konan-airflow-webserver
+    depends_on:
+      postgres:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+    ports:
+      - "8080:8080"
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${AIRFLOW_DB_USER:-airflow}:${AIRFLOW_DB_PASSWORD:-airflow}@postgres:5432/${AIRFLOW_DB_NAME:-airflow}
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY:-}
+      AIRFLOW__API__AUTH_BACKENDS: airflow.api.auth.backend.basic_auth
+      AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_WEBSERVER_SECRET_KEY:-konan-local-dev-secret}
+      AIRFLOW__OPENLINEAGE__TRANSPORT: '{"type": "http", "url": "http://konan-backend:8000", "endpoint": "api/openlineage/events", "auth": {"type": "api_key", "apiKey": "${KONAN_API_KEY:-}"}}'
+      AIRFLOW__OPENLINEAGE__NAMESPACE: airflow-local
+      KONAN_API_URL: http://konan-backend:8000
+      KONAN_API_KEY: ${KONAN_API_KEY:-}
+      SPARK_MASTER_URL: spark://spark-master:7077
+      OPENLINEAGE_EVENTS_DIR: /opt/konan/data/openlineage
+    volumes:
+      - ./demo/airflow/dags:/opt/airflow/dags
+      - ./demo:/opt/konan/demo
+      - ./data:/opt/konan/data
+      - ./examples:/opt/konan/examples
+    command: webserver
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  airflow-scheduler:
+    image: konan-airflow:2.10.4
+    build:
+      context: .
+      dockerfile: docker/airflow/Dockerfile
+    container_name: konan-airflow-scheduler
+    depends_on:
+      postgres:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${AIRFLOW_DB_USER:-airflow}:${AIRFLOW_DB_PASSWORD:-airflow}@postgres:5432/${AIRFLOW_DB_NAME:-airflow}
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY:-}
+      AIRFLOW__API__AUTH_BACKENDS: airflow.api.auth.backend.basic_auth
+      AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_WEBSERVER_SECRET_KEY:-konan-local-dev-secret}
+      AIRFLOW__OPENLINEAGE__TRANSPORT: '{"type": "http", "url": "http://konan-backend:8000", "endpoint": "api/openlineage/events", "auth": {"type": "api_key", "apiKey": "${KONAN_API_KEY:-}"}}'
+      AIRFLOW__OPENLINEAGE__NAMESPACE: airflow-local
+      KONAN_API_URL: http://konan-backend:8000
+      KONAN_API_KEY: ${KONAN_API_KEY:-}
+      SPARK_MASTER_URL: spark://spark-master:7077
+      OPENLINEAGE_EVENTS_DIR: /opt/konan/data/openlineage
+    volumes:
+      - ./demo/airflow/dags:/opt/airflow/dags
+      - ./demo:/opt/konan/demo
+      - ./data:/opt/konan/data
+      - ./examples:/opt/konan/examples
+    command: scheduler
+    healthcheck:
+      test: ["CMD-SHELL", "airflow jobs check --job-type SchedulerJob --hostname \"$${HOSTNAME}\" || exit 1"]
+      interval: 20s
+      timeout: 10s
+      retries: 10
+
+  spark-master:
+    image: apache/spark:3.5.3
+    container_name: konan-spark-master
+    command: /opt/spark/bin/spark-class org.apache.spark.deploy.master.Master
+    ports:
+      - "7077:7077"
+      - "8081:8080"
+    environment:
+      SPARK_NO_DAEMONIZE: "true"
+    volumes:
+      - ./demo:/opt/konan/demo
+      - ./data:/opt/konan/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/json/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  spark-worker:
+    image: apache/spark:3.5.3
+    container_name: konan-spark-worker
+    depends_on:
+      spark-master:
+        condition: service_healthy
+    command: /opt/spark/bin/spark-class org.apache.spark.deploy.worker.Worker spark://spark-master:7077
+    environment:
+      SPARK_NO_DAEMONIZE: "true"
+      SPARK_WORKER_CORES: 2
+      SPARK_WORKER_MEMORY: 1g
+    volumes:
+      - ./demo:/opt/konan/demo
+      - ./data:/opt/konan/data
+
+  konan-backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: konan-backend
+    depends_on:
+      neo4j:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    environment:
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_USER: ${NEO4J_USER:-neo4j}
+      NEO4J_PASSWORD: ${NEO4J_PASSWORD:-konan-dev}
+      AIRFLOW_BASE_URL: http://airflow-webserver:8080
+      AIRFLOW_USERNAME: ${AIRFLOW_USERNAME:-admin}
+      AIRFLOW_PASSWORD: ${AIRFLOW_PASSWORD:-admin}
+      SPARK_MASTER_UI_URL: http://spark-master:8080
+      SPARK_HISTORY_URL: ${SPARK_HISTORY_URL:-}
+      OPENLINEAGE_EVENTS_DIR: /app/data/openlineage
+      AZURE_OPENAI_ENDPOINT: ${AZURE_OPENAI_ENDPOINT:-}
+      AZURE_OPENAI_API_KEY: ${AZURE_OPENAI_API_KEY:-}
+      AZURE_OPENAI_API_VERSION: ${AZURE_OPENAI_API_VERSION:-2024-10-21}
+      AZURE_OPENAI_CHAT_DEPLOYMENT: ${AZURE_OPENAI_CHAT_DEPLOYMENT:-gpt-4.1-mini}
+      AZURE_OPENAI_EMBEDDING_DEPLOYMENT: ${AZURE_OPENAI_EMBEDDING_DEPLOYMENT:-text-embedding-3-small}
+      EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-512}
+      DESCRIPTION_LANGUAGE: ${DESCRIPTION_LANGUAGE:-English}
+      KONAN_API_KEY: ${KONAN_API_KEY:-}
+    volumes:
+      - ./data:/app/data
+      - ./demo:/app/demo
+      - ./examples:/app/examples
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')\" || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  neo4j_data:
+  postgres_data:

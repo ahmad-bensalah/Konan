@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96" role="img" aria-labelledby="konan-title konan-desc">
+  <title id="konan-title">Konan</title>
+  <desc id="konan-desc">A detective's magnifying glass with a red bow tie, on a deep blue tile. Inside the lens, a lineage path joins three nodes for Airflow, Spark and dbt.</desc>
+  <defs>
+    <linearGradient id="konan-tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2B4BA8"/>
+      <stop offset="1" stop-color="#14215C"/>
+    </linearGradient>
+    <linearGradient id="konan-handle" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#E2E8F0"/>
+      <stop offset="1" stop-color="#94A3B8"/>
+    </linearGradient>
+  </defs>
+
+  <!-- deep blue tile, the detective's blazer -->
+  <rect x="2" y="2" width="92" height="92" rx="22" fill="url(#konan-tile)"/>
+
+  <!-- handle -->
+  <path d="M60 60 L79 79" stroke="url(#konan-handle)" stroke-width="10" stroke-linecap="round"/>
+
+  <!-- lens: glass and a glint -->
+  <circle cx="41" cy="41" r="23" fill="#DBEAFE" fill-opacity="0.16"/>
+  <path d="M27 30 A17 17 0 0 1 38 24.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="3" stroke-linecap="round"/>
+
+  <!-- what the detective sees: a lineage path across Airflow, Spark and dbt -->
+  <path d="M31 47 L41 35 L52 45" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="31" cy="47" r="5" fill="#818CF8"/>
+  <circle cx="41" cy="35" r="5" fill="#FBBF24"/>
+  <circle cx="52" cy="45" r="5" fill="#2DD4BF"/>
+
+  <!-- lens rim -->
+  <circle cx="41" cy="41" r="23" fill="none" stroke="#FFFFFF" stroke-width="6"/>
+
+  <!-- red bow tie where the handle meets the lens -->
+  <g transform="rotate(-45 60 60) translate(60 60) scale(1.2) translate(-60 -60)">
+    <path d="M60 60 L49 53.5 Q47 60 49 66.5 Z" fill="#DC2626" stroke="#7F1D1D" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M60 60 L71 53.5 Q73 60 71 66.5 Z" fill="#DC2626" stroke="#7F1D1D" stroke-width="1.5" stroke-linejoin="round"/>
+    <rect x="56.5" y="56.5" width="7" height="7" rx="2" fill="#EF4444" stroke="#7F1D1D" stroke-width="1.5"/>
+  </g>
+</svg>

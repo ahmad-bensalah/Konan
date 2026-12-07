@@ -1,0 +1,22 @@
+version: 2
+
+sources:
+  - name: spark_warehouse
+    description: Curated datasets produced by the Apache Spark enrichment job.
+    schema: main
+    tables:
+      - name: spark_orders_enriched
+        description: Enriched orders dataset written by Spark (`konan_spark_orders_enrichment`).
+        columns:
+          - name: order_id
+            description: Order identifier produced by Spark.
+          - name: customer_id
+            description: Customer identifier joined in Spark.
+          - name: order_date
+            description: Order timestamp date.
+          - name: status
+            description: Order status.
+          - name: amount_usd
+            description: Normalized order amount in USD.
+          - name: customer_segment
+            description: Customer loyalty segment.

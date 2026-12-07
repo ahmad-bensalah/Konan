@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Konan: lineage across Airflow, Spark and dbt</title>
+  <link rel="icon" href="/assets/konan-logo.svg">
+  <script>
+    document.documentElement.dataset.theme = localStorage.getItem("konan-theme")
+      || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  </script>
+  <link rel="preload" href="/static/fonts/overpass-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/style.css?v=22">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h6l4 4h8"/><path d="M3 17h4l6-6"/><circle cx="9" cy="7" r="2" fill="var(--rail)"/><circle cx="13" cy="11" r="2.4" fill="var(--rail)"/></g></symbol>
+</svg>
+
+<header class="rail">
+  <a class="brand" href="/"><img src="/assets/konan-logo.svg" alt="" width="30" height="30"><span>Konan</span></a>
+  <nav class="nav-tabs" aria-label="Workspace views">
+    <button class="nav-tab active" data-view="copilot" data-i18n="tabCopilot"></button>
+    <button class="nav-tab" data-view="integrations" data-i18n="tabIntegrations"></button>
+    <button class="nav-tab" data-view="executions" data-i18n="tabExecutions"></button>
+  </nav>
+  <div id="line-status" class="line-status" aria-label="Platform status"></div>
+  <div class="rail-actions">
+    <button id="btn-projects" class="rail-btn project-btn"></button>
+    <button id="btn-map" class="rail-btn" type="button"><svg width="18" height="18" aria-hidden="true"><use href="#i-map"/></svg><span data-i18n="fullMap"></span></button>
+    <button id="theme" class="rail-btn icon-only" type="button">
+      <svg class="moon" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>
+      <svg class="sun" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></g></svg>
+    </button>
+    <span id="status" class="status" role="status"></span>
+  </div>
+</header>
+
+<main id="view-copilot" class="copilot">
+  <section class="chat">
+    <div id="messages" class="messages">
+      <div id="welcome" class="welcome">
+        <h1 data-i18n="welcomeTitle"></h1>
+        <p class="lead" data-i18n-html="welcomeLead"></p>
+        <div id="empty" class="empty" hidden>
+          <b data-i18n="emptyTitle"></b>
+          <span data-i18n-html="emptySub"></span>
+          <div class="empty-actions">
+            <button id="btn-choose-empty" class="btn primary" data-i18n="chooseProject"></button>
+            <button id="btn-import-empty" class="btn" data-i18n="importBtn"></button>
+            <button id="btn-open-integrations-empty" class="btn" data-i18n="tabIntegrations"></button>
+          </div>
+        </div>
+        <p id="project" class="project"></p>
+        <div id="integration-badges" class="network"></div>
+        <dl id="stats" class="stats"></dl>
+        <h2 class="examples-title" data-i18n="tryAsking"></h2>
+        <ol id="examples" class="examples"></ol>
+      </div>
+    </div>
+    <form id="ask-form" class="composer">
+      <textarea id="ask-input" rows="1" required></textarea>
+      <button class="send" type="submit" aria-label="Send">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </form>
+    <p class="disclaimer" data-i18n="disclaimer"></p>
+  </section>
+
+  <aside id="artifact" class="artifact" hidden>
+    <div class="artifact-head">
+      <div>
+        <span id="art-kind" class="kind"></span>
+        <h2 id="art-title"></h2>
+      </div>
+      <button id="art-close" class="icon" aria-label="Close"><svg width="18" height="18" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <p id="art-explain" class="explain"></p>
+    <div class="explorer-toolbar">
+      <div id="platform-filters" class="platform-filters" role="group" aria-label="Filter by platform">
+        <button type="button" class="pill active" data-plat="all">All lines</button>
+        <button type="button" class="pill" data-plat="airflow"><i class="sw airflow"></i>Airflow</button>
+        <button type="button" class="pill" data-plat="spark"><i class="sw spark"></i>Spark</button>
+        <button type="button" class="pill" data-plat="dbt"><i class="sw dbt"></i>dbt</button>
+      </div>
+      <div class="zoom-controls">
+        <input id="graph-search" type="search" placeholder="Find a station" aria-label="Filter graph nodes">
+        <button type="button" class="btn small" id="zoom-out" title="Zoom out" aria-label="Zoom out">−</button>
+        <button type="button" class="btn small mono" id="zoom-reset" title="Reset view">100%</button>
+        <button type="button" class="btn small" id="zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
+      </div>
+    </div>
+    <div id="art-legend" class="legend"></div>
+    <div id="graph-note" class="graph-note" hidden></div>
+    <div id="canvas" class="canvas"><svg id="diagram" role="img" aria-label="Lineage diagram"></svg></div>
+    <div id="art-extra"></div>
+    <div id="art-node" class="node-card" hidden></div>
+  </aside>
+</main>
+
+<section id="view-integrations" class="panel-view" hidden>
+  <div class="panel-inner">
+    <div class="panel-head">
+      <div>
+        <h1 data-i18n="integrationsTitle"></h1>
+        <p class="explain" data-i18n="integrationsSub"></p>
+      </div>
+      <div class="panel-actions">
+        <button id="btn-refresh-integrations" class="btn small" data-i18n="refresh"></button>
+      </div>
+    </div>
+    <div id="integrations-grid" class="integrations-grid"></div>
+  </div>
+</section>
+
+<section id="view-executions" class="panel-view" hidden>
+  <div class="panel-inner">
+    <div class="panel-head">
+      <div>
+        <h1 data-i18n="executionsTitle"></h1>
+        <p class="explain" data-i18n="executionsSub"></p>
+      </div>
+      <div class="panel-actions">
+        <select id="exec-platform" aria-label="Filter platform">
+          <option value="">All platforms</option>
+          <option value="airflow">Apache Airflow</option>
+          <option value="spark">Apache Spark</option>
+        </select>
+        <select id="exec-status" aria-label="Filter status">
+          <option value="">All statuses</option>
+          <option value="success">Success</option>
+          <option value="failed">Failed</option>
+          <option value="running">Running</option>
+        </select>
+        <button id="btn-refresh-executions" class="btn small" data-i18n="refresh"></button>
+      </div>
+    </div>
+    <div id="executions-table-wrap" class="table-wrap"></div>
+  </div>
+</section>
+
+<dialog id="projects" class="import">
+  <div class="artifact-head">
+    <h2 data-i18n="projectsTitle"></h2>
+    <button type="button" class="icon" id="projects-close" aria-label="Close"><svg width="18" height="18" aria-hidden="true"><use href="#i-close"/></svg></button>
+  </div>
+  <p class="explain" data-i18n="projectsSub"></p>
+  <ul id="project-list" class="project-list"></ul>
+  <label class="check small-check"><input id="load-enrich" type="checkbox" checked><span data-i18n="loadEnrich"></span></label>
+  <div id="projects-progress" class="progress" hidden></div>
+  <div class="import-actions">
+    <button type="button" class="btn" id="btn-import-new" data-i18n="importNew"></button>
+  </div>
+</dialog>
+
+<dialog id="import" class="import">
+  <form id="import-form" method="dialog">
+    <div class="artifact-head">
+      <h2 data-i18n="importTitle"></h2>
+      <button type="button" class="icon" id="import-close" aria-label="Close"><svg width="18" height="18" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <ol class="import-steps">
+      <li data-i18n-html="importStep1"></li>
+      <li data-i18n-html="importStep2"></li>
+    </ol>
+    <label id="drop" class="drop">
+      <input id="import-files" type="file" accept=".json,application/json" multiple hidden>
+      <b data-i18n="dropTitle"></b>
+      <span data-i18n="dropSub"></span>
+      <span id="file-list" class="file-list"></span>
+    </label>
+    <div class="import-options">
+      <label><span data-i18n="dialectLabel"></span>
+        <select id="import-dialect">
+          <option value="auto" data-i18n="dialectAuto"></option>
+          <option>snowflake</option><option>bigquery</option><option>postgres</option><option>redshift</option>
+          <option>databricks</option><option>duckdb</option><option>spark</option><option>trino</option>
+          <option>athena</option><option>tsql</option><option>clickhouse</option><option>oracle</option><option>mysql</option>
+        </select>
+      </label>
+      <label class="check"><input id="import-enrich" type="checkbox" checked>
+        <span><b data-i18n="enrichLabel"></b><small data-i18n="enrichSub"></small></span></label>
+    </div>
+    <p class="warn-line" data-i18n="replaceWarn"></p>
+    <div id="import-progress" class="progress" hidden></div>
+    <div class="import-actions">
+      <button type="button" class="btn" id="import-cancel" data-i18n="cancel"></button>
+      <button type="submit" class="btn primary" id="import-go" data-i18n="importGo" disabled></button>
+    </div>
+  </form>
+</dialog>
+
+<script src="/static/app.js?v=22"></script>
+</body>
+</html>
