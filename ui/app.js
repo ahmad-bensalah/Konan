@@ -434,6 +434,14 @@ function layout(nodes, edges) {
     return d;
   };
   nodes.forEach((n) => depth(n.name));
+  // a source with no parents sits one column before its nearest consumer, not in column 0
+  for (let pass = 0; pass < 2; pass++) {
+    nodes.forEach((n) => {
+      const kids = children.get(n.name) ?? [];
+      if ((parents.get(n.name) ?? []).length || !kids.length) return;
+      layer.set(n.name, Math.max(0, Math.min(...kids.map((c) => layer.get(c) ?? 0)) - 1));
+    });
+  }
   const last = Math.max(0, ...layer.values());
   nodes.forEach((n) => { if (n.type === "dashboard") layer.set(n.name, last); });
   const layers = [];
@@ -446,20 +454,33 @@ function layout(nodes, edges) {
     const ns = rel.get(name) ?? [];
     return ns.length ? ns.reduce((s, x) => s + (pos.get(x) ?? 0), 0) / ns.length : (pos.get(name) ?? 0);
   };
-  for (let it = 0; it < 6; it++) {
+  const crossings = () => {
+    let c = 0;
+    const segs = edges.map((e) => [layer.get(e.source), pos.get(e.source), layer.get(e.target), pos.get(e.target)]);
+    for (let i = 0; i < segs.length; i++) for (let k = i + 1; k < segs.length; k++) {
+      const [a1, p1, b1, q1] = segs[i], [a2, p2, b2, q2] = segs[k];
+      if (a1 === a2 && b1 === b2 && (p1 - p2) * (q1 - q2) < 0) c++;
+    }
+    return c;
+  };
+  let best = crossings(), bestOrder = layers.map((l) => l.slice());
+  for (let it = 0; it < 16; it++) {
     const fwd = it % 2 === 0;
     (fwd ? layers.slice(1) : layers.slice(0, -1).reverse()).forEach((l) => {
       l.sort((a, b) => bary(a, fwd ? parents : children) - bary(b, fwd ? parents : children));
       l.forEach((name, i) => pos.set(name, i));
     });
+    const c = crossings();
+    if (c < best) { best = c; bestOrder = layers.map((l) => l.slice()); }
   }
+  bestOrder.forEach((l, li) => { layers[li] = l; l.forEach((name, i) => pos.set(name, i)); });
   const tallest = Math.max(1, ...layers.map((l) => l.length));
   const coords = new Map();
   layers.forEach((l, li) => {
     const off = ((tallest - l.length) * RY) / 2;
     l.forEach((name, i) => coords.set(name, { x: PAD_X + li * CX, y: PAD_Y + off + i * RY }));
   });
-  return { coords, width: Math.max(360, PAD_X * 2 + (layers.length - 1) * CX), height: Math.max(200, PAD_Y * 2 + (tallest - 1) * RY) };
+  return { coords, width: Math.max(360, PAD_X * 2 + (layers.length - 1) * CX), height: Math.max(200, PAD_Y * 2 + (tallest - 1) * RY), bottom: PAD_Y + (tallest - 1) * RY + NH / 2 };
 }
 
 function applyTransform() {
@@ -472,8 +493,18 @@ function applyTransform() {
 }
 
 // A wire from the right edge of one box to the left edge of the next.
-function route(x1, y1, x2, y2) {
-  const a = x1 + NW / 2, b = x2 - NW / 2 - 6;
+// A wire that skips columns drops into its own lane under the boxes, so it never runs behind one.
+function laneRoute(x1, y1, x2, y2, laneY, lane, dy1 = 0, dy2 = 0) {
+  const a = x1 + NW / 2, b = x2 - NW / 2 - 7, r = 7;
+  y1 += dy1; y2 += dy2;
+  const g1 = a + 12 + (lane % 3) * 5, g2 = b - 12 - (lane % 3) * 5;
+  return `M${a} ${y1} H${g1 - r} Q${g1} ${y1} ${g1} ${y1 + r} V${laneY - r} Q${g1} ${laneY} ${g1 + r} ${laneY}`
+    + ` H${g2 - r} Q${g2} ${laneY} ${g2} ${laneY - r} V${y2 + r} Q${g2} ${y2} ${g2 + r} ${y2} H${b}`;
+}
+const WIRE_KINDS = new Set(["airflow", "spark", "dbt", "external"]);
+function route(x1, y1, x2, y2, dy1 = 0, dy2 = 0) {
+  const a = x1 + NW / 2, b = x2 - NW / 2 - 7;
+  y1 += dy1; y2 += dy2;
   if (b <= a) {
     const lift = Math.max(y1, y2) + NH;
     return `M${x1} ${y1 + NH / 2} C${x1} ${lift + 20} ${x2} ${lift + 20} ${x2} ${y2 + NH / 2}`;
@@ -496,14 +527,24 @@ function drawDiagram(art) {
     note.hidden = true;
   }
 
-  const { coords, width, height } = layout(visNodes, visEdges);
+  const { coords, width, height: baseHeight, bottom } = layout(visNodes, visEdges);
+  // edges that skip a column get a lane each, longest outermost
+  const longEdges = visEdges.filter((e) => { const a = coords.get(e.source), b = coords.get(e.target); return a && b && b.x - a.x > CX * 1.5; })
+    .sort((p, q) => (coords.get(p.target).x - coords.get(p.source).x) - (coords.get(q.target).x - coords.get(q.source).x));
+  // one lane per source: its long wires leave together like a bus
+  const laneOfSource = new Map();
+  longEdges.forEach((e) => { if (!laneOfSource.has(e.source)) laneOfSource.set(e.source, laneOfSource.size); });
+  const laneOf = new Map(longEdges.map((e) => [e, laneOfSource.get(e.source)]));
+  const laneCount = laneOfSource.size;
+  const LANE_GAP = 11;
+  const height = longEdges.length ? Math.max(baseHeight, bottom + 26 + laneCount * LANE_GAP + PAD_Y / 2) : baseHeight;
   svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
   svg.setAttribute("width", width);
   svg.setAttribute("height", height);
   if (explorerState.fit) {
     explorerState.fit = false;
     const room = $("#canvas").clientWidth - 16;
-    if (room > 0 && width > room) explorerState.zoom = Math.max(0.75, +(room / width).toFixed(2));
+    if (room > 0 && width > room) explorerState.zoom = Math.max(0.7, +(room / width).toFixed(2));
   }
   svg.innerHTML = "";
   const viewport = svgEl("g", { id: "diagram-viewport" });
@@ -513,12 +554,24 @@ function drawDiagram(art) {
   const role = new Map(visNodes.map((n) => [n.name, n.role]));
   const wires = svgEl("g"), boxes = svgEl("g");
   const defs = svgEl("defs");
-  ["", "impacted", "upstream"].forEach((k) => {
-    const m = svgEl("marker", { id: `arrow${k ? "-" + k : ""}`, viewBox: "0 0 10 10", refX: 1, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" });
+  ["", "impacted", "upstream", "airflow", "spark", "dbt", "external"].forEach((k) => {
+    const m = svgEl("marker", { id: `arrow${k ? "-" + k : ""}`, viewBox: "0 0 10 10", refX: 1, refY: 5, markerWidth: 9, markerHeight: 9, markerUnits: "userSpaceOnUse", orient: "auto-start-reverse" });
     m.append(svgEl("path", { class: `arrow-head ${k}`, d: "M0 0 L10 5 L0 10 z" }));
     defs.append(m);
   });
   viewport.append(defs, wires, boxes);
+
+  // spread wires along each box side, ordered by where the other end sits
+  const outs = new Map(), ins = new Map();
+  visEdges.forEach((e) => { (outs.get(e.source) ?? outs.set(e.source, []).get(e.source)).push(e); (ins.get(e.target) ?? ins.set(e.target, []).get(e.target)).push(e); });
+  const port = new Map();
+  const spread = (list, other, side) => {
+    list.sort((p, q) => (coords.get(p[other])?.y ?? 0) - (coords.get(q[other])?.y ?? 0));
+    const span = Math.min(NH - 16, (list.length - 1) * 7);
+    list.forEach((e, i) => port.set(e, { ...port.get(e), [side]: list.length > 1 ? -span / 2 + (span * i) / (list.length - 1) : 0 }));
+  };
+  outs.forEach((l) => spread(l, "target", "out"));
+  ins.forEach((l) => spread(l, "source", "in"));
 
   visEdges.forEach((e) => {
     const a = coords.get(e.source), b = coords.get(e.target);
@@ -527,8 +580,12 @@ function drawDiagram(art) {
     let k = "";
     if (rt === "impacted" && (rs === "impacted" || rs === "focus")) k = "impacted";
     else if (rs === "upstream" && (rt === "upstream" || rt === "focus")) k = "upstream";
+    if (!k) { k = nodePlatform(byName.get(e.source)); if (!WIRE_KINDS.has(k)) k = "external"; }
     const g = svgEl("g", { class: "wire-g" });
-    const w = svgEl("path", { class: `wire ${k}`, d: route(a.x, a.y, b.x, b.y), "marker-end": `url(#arrow${k ? "-" + k : ""})` });
+    g.dataset.from = e.source; g.dataset.to = e.target;
+    const p = port.get(e) ?? {};
+    const structural = e.relationship === "CONTAINS_TASK";
+    const w = svgEl("path", { class: `wire ${k}${structural ? " structural" : ""}`, d: laneOf.has(e) ? laneRoute(a.x, a.y, b.x, b.y, bottom + 26 + laneOf.get(e) * LANE_GAP, laneOf.get(e), p.out, p.in) : route(a.x, a.y, b.x, b.y, p.out, p.in), "marker-end": `url(#arrow-${k})` });
     if (e.relationship && e.relationship !== "FEEDS") w.append(svgEl("title", {}, e.relationship));
     g.append(w);
     wires.append(g);
@@ -543,7 +600,7 @@ function drawDiagram(art) {
     const g = svgEl("g", { class: `node ${plat} ${n.role ?? ""}${failed ? " failed" : ""}`, transform: `translate(${pos.x - NW / 2} ${pos.y - NH / 2})`, tabindex: 0, role: "button" });
     g.dataset.node = n.name;
     const title = n.type === "metric" || n.type === "dashboard" ? (n.label || n.name) : n.name;
-    g.append(svgEl("title", {}, `${T().types[k] || k} · ${n.description || title}`));
+    g.append(svgEl("title", {}, `${title}\n${T().types[k] || k}${n.description ? " · " + n.description : ""}`));
     g.append(svgEl("rect", { class: "drop", x: 1.5, y: 2.5, width: NW, height: NH, rx: 8 }));
     g.append(svgEl("rect", { class: "box", width: NW, height: NH, rx: 8 }));
     g.append(svgEl("rect", { class: "stripe", x: 0.5, y: 6, width: 4, height: NH - 12, rx: 2 }));
@@ -559,6 +616,23 @@ function drawDiagram(art) {
   });
   applyTransform();
 }
+
+// Hover or focus a box: keep its own wires and neighbours bright, fade the rest
+function trace(name) {
+  const svg = $("#diagram");
+  if (!svg) return;
+  svg.classList.toggle("tracing", Boolean(name));
+  if (!name) return;
+  const near = new Set([name]);
+  svg.querySelectorAll(".wire-g").forEach((w) => {
+    const hot = w.dataset.from === name || w.dataset.to === name;
+    w.classList.toggle("hot", hot);
+    if (hot) { near.add(w.dataset.from); near.add(w.dataset.to); }
+  });
+  svg.querySelectorAll(".node").forEach((n) => n.classList.toggle("hot", near.has(n.dataset.node)));
+}
+["mouseover", "focusin"].forEach((ev) => $("#diagram").addEventListener(ev, (e) => { const n = e.target.closest?.(".node"); if (n) trace(n.dataset.node); }));
+["mouseout", "focusout"].forEach((ev) => $("#diagram").addEventListener(ev, (e) => { if (e.target.closest?.(".node") && !e.relatedTarget?.closest?.(".node")) trace(null); }));
 
 // Explorer controls: platform pills, search, zoom, drag pan
 $("#platform-filters").addEventListener("click", (e) => {
@@ -605,7 +679,10 @@ canvasEl.addEventListener("wheel", (e) => {
 function legendFor(art) {
   const roles = [...new Set(art.nodes.map((n) => n.role).filter(Boolean))];
   const order = ["focus", "upstream", "impacted", "pii", "found", "downstream"];
-  return order.filter((r) => roles.includes(r)).map((r) => `<span><i class="${r}"></i>${esc(T().legend[r])}</span>`).join("");
+  const links = `<span><svg class="lk-svg" width="26" height="10" viewBox="0 0 26 10" aria-hidden="true"><path d="M1 5 H19" stroke="currentColor" stroke-width="2"/><path d="M18 1 L25 5 L18 9 z" fill="currentColor"/></svg>flows to (colour of source)</span>`
+    + ((art.edges || []).some((e) => e.relationship === "CONTAINS_TASK") ? `<span><b class="lk structural"></b>task in DAG</span>` : "")
+    + `<span class="hint">hover a box to trace its links</span>`;
+  return order.filter((r) => roles.includes(r)).map((r) => `<span><i class="${r}"></i>${esc(T().legend[r])}</span>`).join("") + links;
 }
 
 const chip = (name, cls = "") => `<span class="chip ${cls}" data-node="${esc(name)}">${esc(name)}</span>`;
