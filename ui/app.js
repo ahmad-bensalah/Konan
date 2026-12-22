@@ -39,7 +39,7 @@ const I18N = {
     replaceWarn: "Replacing the dbt project preserves Airflow and Spark metadata in Neo4j.",
     cancel: "Cancel", close: "Close", importGo: "Import", openProject: "Open project",
     needManifest: "manifest.json missing",
-    loadedProject: (p, ai) => `dbt project: <b>${p.name}</b>${p.adapter ? ` · ${p.adapter}` : ""}${ai ? "" : " · no AI"}`,
+    loadedProject: (p, ai) => `<span class="tag green">dbt · ${p.name}</span>${p.adapter ? `<span class="tag sand">${p.adapter}</span>` : ""}<span class="tag violet">${ai ? "AI enriched" : "no AI"}</span>`,
     emptyTitle: "Unified graph is empty",
     emptySub: "Load or import a dbt project (<code>manifest.json</code> + <code>catalog.json</code>) or sync Airflow / Spark from Integrations.",
     placeholderEmpty: "Load data or sync an integration first…",
@@ -83,7 +83,7 @@ const I18N = {
     explain: {
       impact: (f, n) => `If <b>${f}</b> changes or fails, the <b>${n} element(s) in red</b> are impacted.`,
       origin: (f) => `<b>${f}</b> originates from the elements <b>in blue</b>.`,
-      pii: (n, t) => `<b>${n} PII column(s)</b> in <b>${t} table(s)</b> (red outline).`,
+      pii: (n, t) => `<b>${n} PII column(s)</b> in <b>${t} table(s)</b> (dashed red outline).`,
       context: (f) => `<b>${f}</b> and its cross-platform upstream/downstream neighborhood.`,
       map: () => "Airflow orchestration → Spark processing → Datasets &amp; dbt models → Metrics &amp; dashboards.",
     },
@@ -229,13 +229,13 @@ function renderStats() {
     return { ...l, ok: Boolean(item.connected || (l.key === "dbt" && stats.project)) };
   });
   const many = (l) => `${l.count ?? 0} ${l.unit[(l.count ?? 0) === 1 ? 0 : 1]}`;
-  const lineLabel = (l) => (l.ok ? many(l) : "no service");
+  const lineLabel = (l) => (l.ok ? many(l) : "not connected");
   $("#line-status").innerHTML = lines
     .map((l) => `<span class="ls ${l.ok ? "" : "off"}" title="${esc(l.label)}: ${l.ok ? "connected" : "disconnected"}"><i class="sw ${l.key}"></i><b>${esc(l.label)}</b><code>${esc(lineLabel(l))}</code></span>`)
     .join("");
   if ($("#integration-badges")) {
     $("#integration-badges").innerHTML = lines
-      .map((l) => `<div class="net-row ${l.ok ? "" : "off"}"><i class="ln sw ${l.key}"></i><b>${esc(l.label)}</b><span>${esc(l.does)}${l.ok ? `, ${esc(many(l))}` : ", not connected"}</span><em>${l.ok ? "in service" : "no service"}</em></div>`)
+      .map((l) => `<div class="net-row ${l.ok ? "" : "off"}" title="${esc(l.label)}: ${esc(l.does)}"><i class="ln sw ${l.key}"></i><b>${esc(l.label)}</b><span>${l.ok ? esc(many(l)) : "not connected"}</span><em>${l.ok ? "connected" : "not connected"}</em></div>`)
       .join("");
   }
   const shown = ["pipelines", "spark_applications", "models", "datasets", "columns", "lineage_edges", "pii_columns", "recent_failures"];
@@ -354,8 +354,7 @@ $("#examples").addEventListener("click", (e) => {
 let current = null, currentCard = null;
 let explorerState = { platform: "all", query: "", zoom: 1.0, panX: 0, panY: 0 };
 
-const CX = 184, RY = 80, PAD_X = 110, PAD_Y = 52;
-const LINE = { airflow: "--airflow", spark: "--spark", dbt: "--dbt", external: "--dataset" };
+const CX = 196, RY = 70, PAD_X = 92, PAD_Y = 44, NW = 158, NH = 46;
 const COLORS = {
   dag: "--airflow",
   task: "--airflow",
@@ -472,16 +471,15 @@ function applyTransform() {
   if (zr) zr.textContent = `${Math.round(explorerState.zoom * 100)}%`;
 }
 
-// Octilinear route, as on a transit map: straight, then 45 degrees, then straight.
+// A wire from the right edge of one box to the left edge of the next.
 function route(x1, y1, x2, y2) {
-  const dx = x2 - x1, dy = y2 - y1, ady = Math.abs(dy), sy = Math.sign(dy);
-  if (!dy) return `M${x1} ${y1} H${x2}`;
-  if (dx >= ady) {
-    const run = Math.min((dx - ady) / 2, 40);
-    return `M${x1} ${y1} H${x1 + run} L${x1 + run + ady} ${y2} H${x2}`;
+  const a = x1 + NW / 2, b = x2 - NW / 2 - 6;
+  if (b <= a) {
+    const lift = Math.max(y1, y2) + NH;
+    return `M${x1} ${y1 + NH / 2} C${x1} ${lift + 20} ${x2} ${lift + 20} ${x2} ${y2 + NH / 2}`;
   }
-  const s = Math.max(dx / 2, 0);
-  return `M${x1} ${y1} L${x1 + s} ${y1 + sy * s} V${y2 - sy * s} L${x2} ${y2}`;
+  const c = Math.max(30, (b - a) / 2);
+  return `M${a} ${y1} C${a + c} ${y1} ${b - c} ${y2} ${b} ${y2}`;
 }
 
 function drawDiagram(art) {
@@ -513,34 +511,27 @@ function drawDiagram(art) {
 
   const byName = new Map(visNodes.map((n) => [n.name, n]));
   const role = new Map(visNodes.map((n) => [n.name, n.role]));
-  const tracks = svgEl("g"), stations = svgEl("g");
-  viewport.append(tracks, stations);
-
-  // the line an edge belongs to: its source's platform, unless the source is a plain dataset
-  const lineOf = (e) => {
-    const a = nodePlatform(byName.get(e.source) || {}), b = nodePlatform(byName.get(e.target) || {});
-    return a === "external" ? b : a;
-  };
-  const linesAt = new Map();
-  visEdges.forEach((e) => {
-    const l = lineOf(e);
-    [e.source, e.target].forEach((n) => { if (!linesAt.has(n)) linesAt.set(n, new Set()); linesAt.get(n).add(l); });
+  const wires = svgEl("g"), boxes = svgEl("g");
+  const defs = svgEl("defs");
+  ["", "impacted", "upstream"].forEach((k) => {
+    const m = svgEl("marker", { id: `arrow${k ? "-" + k : ""}`, viewBox: "0 0 10 10", refX: 1, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" });
+    m.append(svgEl("path", { class: `arrow-head ${k}`, d: "M0 0 L10 5 L0 10 z" }));
+    defs.append(m);
   });
+  viewport.append(defs, wires, boxes);
 
   visEdges.forEach((e) => {
     const a = coords.get(e.source), b = coords.get(e.target);
     if (!a || !b) return;
-    const d = route(a.x, a.y, b.x, b.y);
     const rs = role.get(e.source), rt = role.get(e.target);
-    let cls = "track";
-    if (rt === "impacted" && (rs === "impacted" || rs === "focus")) cls += " impacted";
-    else if (rs === "upstream" && (rt === "upstream" || rt === "focus")) cls += " upstream";
-    const g = svgEl("g", { class: "station-g" });
-    g.append(svgEl("path", { class: "casing", d }));
-    const t = svgEl("path", { class: cls, d, style: `stroke:var(${LINE[lineOf(e)] || "--dataset"})` });
-    if (e.relationship && e.relationship !== "FEEDS") t.append(svgEl("title", {}, e.relationship));
-    g.append(t);
-    tracks.append(g);
+    let k = "";
+    if (rt === "impacted" && (rs === "impacted" || rs === "focus")) k = "impacted";
+    else if (rs === "upstream" && (rt === "upstream" || rt === "focus")) k = "upstream";
+    const g = svgEl("g", { class: "wire-g" });
+    const w = svgEl("path", { class: `wire ${k}`, d: route(a.x, a.y, b.x, b.y), "marker-end": `url(#arrow${k ? "-" + k : ""})` });
+    if (e.relationship && e.relationship !== "FEEDS") w.append(svgEl("title", {}, e.relationship));
+    g.append(w);
+    wires.append(g);
   });
 
   visNodes.forEach((n) => {
@@ -548,31 +539,23 @@ function drawDiagram(art) {
     if (!pos) return;
     const k = nodeKind(n);
     const failed = String(n.status || "").toLowerCase() === "failed";
-    const interchange = (linesAt.get(n.name)?.size ?? 0) > 1;
-    const g = svgEl("g", { class: `node ${n.role ?? ""}${failed ? " failed" : ""}`, transform: `translate(${pos.x} ${pos.y})`, tabindex: 0, role: "button" });
+    const plat = nodePlatform(n);
+    const g = svgEl("g", { class: `node ${plat} ${n.role ?? ""}${failed ? " failed" : ""}`, transform: `translate(${pos.x - NW / 2} ${pos.y - NH / 2})`, tabindex: 0, role: "button" });
     g.dataset.node = n.name;
     const title = n.type === "metric" || n.type === "dashboard" ? (n.label || n.name) : n.name;
     g.append(svgEl("title", {}, `${T().types[k] || k} · ${n.description || title}`));
-    g.append(svgEl("rect", { class: "hit", x: -CX / 2 + 8, y: -34, width: CX - 16, height: 68, rx: 3 }));
-    if (n.role === "focus") {
-      g.append(svgEl("circle", { class: "stop", r: 12 }));
-      g.append(svgEl("circle", { class: "focus-core", r: 4.5 }));
-    } else if (interchange) {
-      g.append(svgEl("rect", { class: "stop interchange", x: -11, y: -8, width: 22, height: 16, rx: 8 }));
-    } else if (k === "dashboard" || k === "metric") {
-      g.append(svgEl("rect", { class: "stop terminus", x: -7, y: -7, width: 14, height: 14 }));
-    } else {
-      g.append(svgEl("circle", { class: "stop", r: 7 }));
-    }
-    g.append(svgEl("text", { class: "name", y: -17, "text-anchor": "middle" }, clip(title, 22)));
-    const sub = svgEl("text", { class: "sub", y: 27, "text-anchor": "middle" });
+    g.append(svgEl("rect", { class: "drop", x: 1.5, y: 2.5, width: NW, height: NH, rx: 8 }));
+    g.append(svgEl("rect", { class: "box", width: NW, height: NH, rx: 8 }));
+    g.append(svgEl("rect", { class: "stripe", x: 0.5, y: 6, width: 4, height: NH - 12, rx: 2 }));
+    g.append(svgEl("text", { class: "name", x: 13, y: 19 }, clip(title, 18)));
+    const sub = svgEl("text", { class: "sub", x: 13, y: 35 });
     let subText = T().types[k] || k;
     if (n.columns) subText += ` · ${n.columns} col`;
-    sub.append(document.createTextNode(clip(subText, 26)));
+    sub.append(document.createTextNode(clip(subText, 21)));
     if (failed) sub.append(svgEl("tspan", { class: "bad" }, " · failed"));
     else if (n.pii) sub.append(svgEl("tspan", { class: "bad" }, ` · PII ${n.pii}`));
     g.append(sub);
-    stations.append(g);
+    boxes.append(g);
   });
   applyTransform();
 }
@@ -810,7 +793,7 @@ async function loadIntegrations() {
         return `
         <article class="line-row">
           <h2><i class="sw ${esc(key)}"></i>${esc(title)}</h2>
-          <span class="badge ${info.connected ? "success" : "failed"}">${info.connected ? "in service" : "no service"}</span>
+          <span class="badge ${info.connected ? "success" : "failed"}">${info.connected ? "connected" : "not connected"}</span>
           <dl>
             <dt>Endpoint</dt><dd><code>${esc(info.endpoint || "not configured")}</code></dd>
             <dt>Last sync</dt><dd>${esc(fmtWhen(info.last_success_at || info.last_sync_at) || "never")}</dd>
@@ -873,7 +856,7 @@ async function loadExecutions() {
     const fmtDur = (ms) => (ms == null ? "—" : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`);
     const shortId = (id) => (id && id.length > 22 ? id.slice(0, 10) + "…" + id.slice(-8) : id || "—");
     wrap.innerHTML = `<table>
-      <thead><tr><th>Start</th><th>Line</th><th>Pipeline / app</th><th>Run</th><th>Status</th><th class="num">Duration</th><th>Datasets</th></tr></thead>
+      <thead><tr><th>Start</th><th>Platform</th><th>Pipeline / app</th><th>Run</th><th>Status</th><th class="num">Duration</th><th>Datasets</th></tr></thead>
       <tbody>${runs.map((r) => {
         const st = (r.status || "unknown").toLowerCase();
         const when = fmtWhen(r.start_time, true);

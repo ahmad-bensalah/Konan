@@ -9,14 +9,14 @@
     document.documentElement.dataset.theme = localStorage.getItem("konan-theme")
       || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
   </script>
-  <link rel="preload" href="/static/fonts/overpass-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/static/style.css?v=22">
+  <link rel="preload" href="/static/fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/style.css?v=27">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
   <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-  <symbol id="i-map" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h6l4 4h8"/><path d="M3 17h4l6-6"/><circle cx="9" cy="7" r="2" fill="var(--rail)"/><circle cx="13" cy="11" r="2.4" fill="var(--rail)"/></g></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h6l4 4h8"/><path d="M3 17h4l6-6"/><circle cx="9" cy="7" r="2" fill="var(--sheet)"/><circle cx="13" cy="11" r="2.4" fill="var(--sheet)"/></g></symbol>
 </svg>
 
 <header class="rail">
@@ -80,13 +80,13 @@
     <p id="art-explain" class="explain"></p>
     <div class="explorer-toolbar">
       <div id="platform-filters" class="platform-filters" role="group" aria-label="Filter by platform">
-        <button type="button" class="pill active" data-plat="all">All lines</button>
+        <button type="button" class="pill active" data-plat="all">All</button>
         <button type="button" class="pill" data-plat="airflow"><i class="sw airflow"></i>Airflow</button>
         <button type="button" class="pill" data-plat="spark"><i class="sw spark"></i>Spark</button>
         <button type="button" class="pill" data-plat="dbt"><i class="sw dbt"></i>dbt</button>
       </div>
       <div class="zoom-controls">
-        <input id="graph-search" type="search" placeholder="Find a station" aria-label="Filter graph nodes">
+        <input id="graph-search" type="search" placeholder="Find a node" aria-label="Filter graph nodes">
         <button type="button" class="btn small" id="zoom-out" title="Zoom out" aria-label="Zoom out">−</button>
         <button type="button" class="btn small mono" id="zoom-reset" title="Reset view">100%</button>
         <button type="button" class="btn small" id="zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
@@ -192,6 +192,6 @@
   </form>
 </dialog>
 
-<script src="/static/app.js?v=22"></script>
+<script src="/static/app.js?v=27"></script>
 </body>
 </html>

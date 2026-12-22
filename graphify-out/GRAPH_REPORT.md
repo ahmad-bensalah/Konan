@@ -1,14 +1,19 @@
-# Graph Report - Konan  (2026-12-07)
+# Graph Report - Konan  (2026-12-22)
 
 ## Corpus Check
-- 77 files · ~269,577 words
+- 77 files · ~279,923 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 18 file(s) not represented in the graph (top: .jsonl 6, (none) 5, .woff2 4)
+- Unclassified: 16 file(s) not represented in the graph (top: (none) 6, .jsonl 6, .example 1)
 
 ## Summary
-- 931 nodes · 2208 edges · 51 communities (39 shown, 12 thin omitted)
+- 930 nodes · 2207 edges · 51 communities (39 shown, 12 thin omitted)
 - Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 100 edges (avg confidence: 0.9)
 - Token cost: 0 input · 0 output
+
+## Graph Freshness
+- Built from commit: `1ac30eea`
+- Run `git rev-parse HEAD` and compare to check if the graph is stale.
+- Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - unified_graph.py
@@ -99,8 +104,8 @@ Cohesion: 0.08
 Nodes (22): import_project(), load_project(), unload_project(), check_files(), ImportRefused, Job, _launch(), load_saved() (+14 more)
 
 ### Community 3 - "app.js"
-Cohesion: 0.10
-Nodes (49): addArtifactCard(), addFiles(), api(), applyLang(), applyTransform(), ask(), authHeaders(), canvasEl (+41 more)
+Cohesion: 0.11
+Nodes (48): addArtifactCard(), addFiles(), api(), applyLang(), applyTransform(), ask(), authHeaders(), canvasEl (+40 more)
 
 ### Community 4 - "pathlib"
 Cohesion: 0.15
@@ -244,7 +249,7 @@ Nodes (3): ask(), main(), shoot()
 
 ## Knowledge Gaps
 - **1 isolated node(s):** `konan`
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 352 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 351 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **12 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
@@ -259,7 +264,7 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `unified_graph.py` be split into smaller, more focused modules?**
   _Cohesion score 0.06050420168067227 - nodes in this community are weakly interconnected._
 - **Why does `IntegrationRegistry` connect `IntegrationRegistry` to `unified_graph.py`, `api/importer.py`, `neo4j_writer.py`, `app.py`, `sync_airflow`, `normalizer.py`, `driver`, `spark/importer.py`, `spark/parser.py`, `registry.py`?**
-  _High betweenness centrality (0.039) - this node is a cross-community bridge._
+  _High betweenness centrality (0.040) - this node is a cross-community bridge._
 - **Are the 9 inferred relationships involving `LLM` (e.g. with `describe_all()` and `embed_all()`) actually correct?**
   _`LLM` has 9 INFERRED edges - model-reasoned connections that need verification._
 - **Should `column_lineage.py` be split into smaller, more focused modules?**

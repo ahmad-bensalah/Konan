@@ -23,7 +23,9 @@ URL = os.environ.get("KONAN_URL", "http://localhost:8000/")
 OUT = Path(__file__).resolve().parent.parent / "screenshots"
 VIEWPORT = {"width": 1440, "height": 900}
 # vues courtes : on coupe le vide sous le contenu (hauteur en px CSS)
-CLIP_HEIGHT = {"integrations": 380, "executions": 680}
+CLIP_HEIGHT = {"executions": 680}
+# vues dont la hauteur suit le contenu : on coupe sous cet élément
+CLIP_BELOW = {"integrations": "#integrations-grid"}
 
 SHOTS = {
     # Vues sans LLM : la démo chargée + Airflow et Spark synchronisés suffisent.
@@ -81,7 +83,11 @@ def shoot(
         page.wait_for_load_state("networkidle")
     page.wait_for_timeout(400)  # fin des transitions
     path = OUT / f"{name}.png"
-    clip = {"x": 0, "y": 0, "width": VIEWPORT["width"], "height": CLIP_HEIGHT[name]} if name in CLIP_HEIGHT else None
+    height = CLIP_HEIGHT.get(name)
+    if name in CLIP_BELOW:
+        bottom = page.evaluate(f"document.querySelector('{CLIP_BELOW[name]}').getBoundingClientRect().bottom")
+        height = min(VIEWPORT["height"], int(bottom) + 40)
+    clip = {"x": 0, "y": 0, "width": VIEWPORT["width"], "height": height} if height else None
     page.screenshot(path=path, clip=clip)
     print(f"  {path.relative_to(OUT.parent.parent)}")
 
