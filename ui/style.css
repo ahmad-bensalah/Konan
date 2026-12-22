@@ -339,12 +339,16 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 .legend i.impacted { background: var(--red-soft); border-color: var(--red); }
 .legend i.pii { border: 1.6px dashed var(--red); }
 .legend i.found { background: var(--violet); }
+.legend .lk { width: 22px; height: 0; border-top: 2px solid var(--edge); position: relative; }
+.legend .lk-svg { color: var(--edge); flex: none; }
+.legend .lk.structural { border-top: 2px dashed var(--edge); }
+.legend .hint { font-style: italic; }
 .graph-note { margin-bottom: 0.6rem; padding: 0.5rem 0.75rem; color: var(--ink-2); background: var(--sand); border: 0.8px solid var(--line-strong); border-radius: 8px; }
 .canvas {
   position: relative; flex: none; min-height: 400px; max-height: 70vh; overflow: hidden; cursor: grab;
   border: 0.8px solid var(--line-strong); border-radius: var(--radius); box-shadow: var(--card-shadow);
   background-color: var(--card);
-  background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-image: linear-gradient(rgb(70 65 59 / 6%) 1px, transparent 1px), linear-gradient(90deg, rgb(70 65 59 / 6%) 1px, transparent 1px);
   background-size: 24px 24px; background-position: -1px -1px;
 }
 :root[data-theme="dark"] .canvas { background-image: linear-gradient(rgb(255 255 255 / 3.5%) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / 3.5%) 1px, transparent 1px); }
@@ -352,7 +356,14 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 #diagram { display: block; max-width: none; }
 
 /* the lineage diagram: outlined boxes joined by ink wires */
-.wire { fill: none; stroke: var(--edge); stroke-width: 1.3; transition: opacity 0.2s; }
+.wire { fill: none; stroke: var(--edge); stroke-width: 1.8; stroke-linecap: round; transition: opacity 0.2s, stroke-width 0.2s; }
+.wire.airflow { stroke: var(--airflow); } .arrow-head.airflow { fill: var(--airflow); }
+.wire.spark { stroke: var(--spark); } .arrow-head.spark { fill: var(--spark); }
+.wire.dbt { stroke: var(--dbt); } .arrow-head.dbt { fill: var(--dbt); }
+.wire.external { stroke: var(--dataset); } .arrow-head.external { fill: var(--dataset); }
+#diagram.tracing .wire-g:not(.hot), #diagram.tracing .node:not(.hot) { opacity: 0.16; }
+#diagram.tracing .wire-g.hot .wire { stroke-width: 2.8; }
+.wire.structural { stroke-dasharray: 5 4; stroke-width: 1.4; opacity: 0.75; }
 .wire.impacted { stroke: var(--red); stroke-width: 2.2; }
 .wire.upstream { stroke: var(--blue); stroke-width: 2.2; }
 .arrow-head { fill: var(--edge); }
