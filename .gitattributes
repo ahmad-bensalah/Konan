@@ -1,0 +1,4 @@
+# Files written by tools, not part of Konan itself. Marking them generated
+# keeps them out of GitHub's language bar and collapses them in diffs.
+graphify-out/** linguist-generated
+.impeccable/** linguist-generated
