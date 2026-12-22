@@ -9,20 +9,20 @@ related_targets: ["ui/style.css","ui/app.js"]
 
 Scope: the whole web app in `ui/` (Copilot with graph panel, Unified map, Integrations, Executions, dialogs). Visitor mode: Operate.
 
-Audience and job: data engineers debugging a broken pipeline or dashboard, or checking impact before a change. Primary screen: Copilot plus graph. Constraints: plain HTML/CSS/JS, English and French, light and dark themes, element IDs used by app.js and assets/src/screenshots.py, detective logo, platform colors (Airflow indigo, Spark amber, dbt teal).
+Audience and job: data engineers debugging a broken pipeline or dashboard, or checking impact before a change. The README screenshots are read first by recruiters and supervisors, who should see a polished, credible product. Constraints: plain HTML/CSS/JS, English and French, light and dark themes, element IDs used by app.js and assets/src/screenshots.py, detective logo and name, platform colors (Airflow indigo, Spark amber, dbt teal).
 
-User complaints about the old UI: generic SaaS look (teal accent, rounded cards, pill chips) and the "Connected" pill in the header.
+User verdict on the previous build: the metro-map theme was rejected ("very bad looking"). Do not bring back lines, stations, interchanges or "in service" wording.
 
 ## Direction contract
 
-THESIS: Lineage is a route. Every answer and every graph is drawn as a transit diagram: one line per platform, a station per node, an interchange ring where a dataset crosses platforms. Refuses the category default of rounded node cards joined by grey bezier curves on a neutral canvas with a teal accent.
+THESIS: A hands-on engineering lesson sheet, the look the user pinned. Lineage is explained like a system-design walkthrough: outlined boxes, ink wires, pastel tiles and small facts. Refuses both the rejected transit map and the grey observability console.
 
-OWN-WORLD: Midnight enamel rail (#0B1230) as the shell in both themes; porcelain ground (#F4F4F0) in light, deep enamel (#0E1736) in dark. Line inks: Airflow indigo, Spark amber, dbt teal; scarlet (#E21D2D) only for broken, failed, PII and the active tab. Overpass for UI, Overpass Mono for codes, times and IDs. Square corners, 2px rules in enamel, thick round-capped lines bent only at 45 and 90 degrees, station ticks and interchange rings.
+OWN-WORLD: Warm paper ground (#F4EBE0) with lighter sheets and cards (#F8F0E6), ink #1D1B18, 0.8px ink outlines, 8-12px radii, hard 1.5px x 2.5px ink drop shadow on primary buttons and graph nodes. Pastel fills: green #CFE3B2 for the primary action, and platform tints for Airflow indigo, Spark amber and dbt teal, each with its saturated colour as a stripe. JetBrains Mono for all text, 800 weight titles with slight negative tracking. Dark theme: near-black #0B0C11 with the same structure.
 
-STORY: The engineer asks a question, reads a short answer, sees the path as a line of stops with the broken stop marked, and the same path drawn as a route on the right. Integrations read as line status; executions read as a service board.
+STORY: The engineer sees the project and its three platforms as stat tiles, picks or types a question, reads a short answer, and sees the path as outlined boxes joined by ink wires, with the broken node in rust red. Integrations read as platform cards, executions as a clean table.
 
-FIRST VIEWPORT: Enamel rail 56px: logo and name, tabs with scarlet underline on the active one, then line status for Airflow, Spark and dbt as colored line swatches with counts (replaces the Connected pill), project button, map, theme. Below: thread column left (560px, white in light), graph panel right taking the rest. Empty state: line-status legend plus suggested questions as a list of stops, not a centered hero with cards. Composer pinned at the bottom of the thread.
+FIRST VIEWPORT: Paper top bar with logo and "Konan" wordmark with a green highlighter mark, tabs, project select, map and theme buttons. Centre column: 30px mono title, a row of pill tags (project, adapter, AI), a row of HUD tiles (DAGs, Spark apps, dbt models, datasets, columns, links, PII, failed runs), platform cards, numbered example questions with category tags, composer pinned at the bottom with a green pop send button.
 
-FORM: Midnight Transit Diagram (catalog challenger, won its round), chosen over the assigned candidate 4 (flight strips). seed:78935b29b48a525a. Signature move: lineage graphs rendered as transit diagrams with orthogonal and 45-degree routing, station ticks, interchange rings at cross-platform nodes, and a scarlet suspended station for failures.
+FORM: Pinned by the user, no roll. seed: none (pinned) "use this theme https://designed-to-scale.vercel.app/". Signature move: the lineage graph drawn as the site's outlined, shadowed boxes on a faint grid, joined by ink wires with arrowheads.
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
