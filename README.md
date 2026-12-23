@@ -50,28 +50,9 @@ run with its status, duration and error.
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    airflow["Apache Airflow<br/>REST API + OpenLineage"] --> norm
-    spark["Apache Spark<br/>REST API + OpenLineage"] --> norm
-    norm["OpenLineage normalizer<br/>dataset identity"] --> writer
-    dbt["dbt Core<br/>manifest + catalog"] --> sqlglot["SQLGlot<br/>column lineage"]
-    sqlglot --> writer["Unified graph writer"]
-    writer --> neo4j[("Neo4j<br/>lineage graph")]
-    neo4j --> api["FastAPI + web UI"]
-    neo4j --> rag["GraphRAG copilot"]
-    neo4j --> mcp["MCP server<br/>11 read-only tools"]
-    neo4j -.-> enrich{{"AI enrichment<br/>descriptions, PII, vectors"}}
-
-    classDef af fill:#c7d2fe,stroke:#4f46e5,color:#1b1b1b
-    classDef sp fill:#fde68a,stroke:#d97706,color:#1b1b1b
-    classDef db fill:#99f6e4,stroke:#0d9488,color:#1b1b1b
-    classDef gr fill:#e0e7ff,stroke:#2e2f7a,color:#1b1b1b
-    class airflow af
-    class spark sp
-    class dbt,sqlglot db
-    class neo4j gr
-```
+<p align="center">
+  <img src="assets/architecture.gif" alt="Animated diagram, How Konan Traces Data Lineage: Airflow, Spark and dbt in one Neo4j graph, down to the column, with an AI copilot on top." width="900">
+</p>
 
 Airflow and Spark reach Konan two ways. Their REST APIs give the structure
 and the run history: DAGs, tasks, applications, jobs, statuses and errors.
